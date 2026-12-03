@@ -35,6 +35,7 @@ class Cognitive3DInitializer : ContentProvider() {
                 private var permissionsRequested = false
                 private var platformProvider: PlatformProvider? = null
                 private var audioPermissions: Array<String>? = null
+                private var stillPermissions: Array<String>? = null
 
                 // The session follows the app, not a single activity: it pauses only when no
                 // activity is resumed and ends only when the last activity is destroyed. Lifecycle
@@ -71,7 +72,7 @@ class Cognitive3DInitializer : ContentProvider() {
                     if (!sessionInitialized) {
                         val provider = getOrCreateProvider(activity)
                         val missingRequired = missingPermissions(activity, provider.getRequiredPermissions())
-                        val missingOptional = missingPermissions(activity, provider.getOptionalPermissions() + getAudioPermissions(activity))
+                        val missingOptional = missingPermissions(activity, provider.getOptionalPermissions() + getAudioPermissions(activity) + getStillPermissions(activity, provider))
                         if ((missingRequired.isNotEmpty() || missingOptional.isNotEmpty()) && !permissionsRequested) {
                             // Ask at most once per process (re-requesting on every resume
                             // traps the user in a prompt loop on denial), and ask even when
@@ -158,6 +159,11 @@ class Cognitive3DInitializer : ContentProvider() {
                 // Cached: it reads cognitive3d.json, and this runs on every pre-init resume.
                 private fun getAudioPermissions(activity: Activity): Array<String> {
                     return audioPermissions ?: AudioRecordingManager.getOptionalPermissions(activity).also { audioPermissions = it }
+                }
+
+                // Camera stills: the still camera's (per platform) and storage read access, when opted in
+                private fun getStillPermissions(activity: Activity, provider: PlatformProvider): Array<String> {
+                    return stillPermissions ?: CameraStillManager.getOptionalPermissions(activity, provider).also { stillPermissions = it }
                 }
 
                 private fun missingPermissions(context: Context, permissions: Array<String>): List<String> {

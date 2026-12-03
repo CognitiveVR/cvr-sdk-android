@@ -4,6 +4,7 @@ import android.app.ActivityManager
 import android.content.Context
 import android.content.pm.PackageManager
 import android.hardware.display.DisplayManager
+import android.net.Uri
 import android.os.Build
 import android.util.DisplayMetrics
 import android.util.Log
@@ -17,6 +18,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.channels.Channel
+import java.io.File
 
 object Cognitive3DManager {
     private val scope = CoroutineScope(Dispatchers.IO + SupervisorJob())
@@ -64,6 +66,7 @@ object Cognitive3DManager {
         CrashReporter.install()
         CrashReporter.sessionActive = true
         AudioRecordingManager.init(appContext, loadedConfig)
+        CameraStillManager.init(appContext, loadedConfig, scope)
         startSession(appContext, provider)
     }
 
@@ -148,6 +151,7 @@ object Cognitive3DManager {
             DynamicManager.recordFinalDynamics()
             // Flush all pending data buffers immediately
             Serialization.flush()
+            CameraStillManager.flush()
         }
     }
 
@@ -174,6 +178,7 @@ object Cognitive3DManager {
             PerformanceMonitor.startMonitoring(scope)
             DeviceMonitor.start(scope)
             AudioRecordingManager.start(scope)
+            CameraStillManager.onResume()
             startSensorProcessor()
             startFlushTimer()
         } catch (e: Exception) {
@@ -197,6 +202,7 @@ object Cognitive3DManager {
         PerformanceMonitor.stopMonitoring()
         DeviceMonitor.stop()
         AudioRecordingManager.stop(scope)
+        CameraStillManager.end()
         stopFlushTimer()
 
         val endTime = System.currentTimeMillis().toDouble() / 1000.0
@@ -210,6 +216,7 @@ object Cognitive3DManager {
             DynamicManager.recordFinalDynamics()
             Serialization.serializeCustomEvents("c3d.sessionEnd", properties)
             Serialization.flush()
+            CameraStillManager.flush()
 
             sensorProcessorJob?.cancel()
             sensorProcessorJob = null
@@ -471,6 +478,93 @@ object Cognitive3DManager {
     {
         scope.launch {
             Serialization.serializeCustomEvents(category, properties)
+        }
+    }
+
+    /**
+     * Records a camera still: one JPEG from one camera at one moment, uploaded on its own.
+     *
+     * The SDK numbers it, strips GPS (unless `keep_still_gps`), attaches the head pose when [timeMs] is
+     * within 2 s of now, and sends it. The image must be a JPEG of at most 12,451,840 bytes.
+     *
+     * @param jpeg The whole JPEG file. Not copied, so don't modify it afterwards.
+     * @param cameraId Which camera took it. Pick one id per camera and keep it; stills are grouped by it.
+     * @param properties Free-form facts about the picture (String, Number or Boolean values), at most 63:
+     *   the SDK adds `c3d.source` to every still, within the gateway's 64. Keys starting "c3d." are
+     *   reserved for the SDK; a still that uses one is rejected.
+     * @param timeMs When the picture was taken, epoch ms (the shutter, not now, if they differ).
+     * @param callback Told whether the still passed the checks and was queued for upload. Stills go out
+     *   in batches per camera, after `still_batch_seconds` or when the next would pass the 48 MiB payload
+     *   limit, and on pause and session end.
+     */
+    @JvmStatic
+    @JvmOverloads
+    fun recordCameraStill(
+        jpeg: ByteArray,
+        cameraId: String = DEFAULT_CAMERA_ID,
+        properties: Map<String, Any?> = emptyMap(),
+        timeMs: Long = System.currentTimeMillis(),
+        callback: CameraStillCallback? = null,
+    ) {
+        scope.launch { callback.report(CameraStillManager.recordBytes(jpeg, cameraId, properties, timeMs)) }
+    }
+
+    /** [recordCameraStill] for a JPEG file. */
+    @JvmStatic
+    @JvmOverloads
+    fun recordCameraStill(
+        file: File,
+        cameraId: String = DEFAULT_CAMERA_ID,
+        properties: Map<String, Any?> = emptyMap(),
+        timeMs: Long = System.currentTimeMillis(),
+        callback: CameraStillCallback? = null,
+    ) {
+        scope.launch { callback.report(CameraStillManager.recordFile(file, cameraId, properties, timeMs)) }
+    }
+
+    /**
+     * [recordCameraStill] for a JPEG behind a Uri: a MediaStore or FileProvider content Uri, such as the
+     * EXTRA_OUTPUT of a MediaStore.ACTION_IMAGE_CAPTURE intent (RealWear's camera app answers it too).
+     */
+    @JvmStatic
+    @JvmOverloads
+    fun recordCameraStill(
+        uri: Uri,
+        cameraId: String = DEFAULT_CAMERA_ID,
+        properties: Map<String, Any?> = emptyMap(),
+        timeMs: Long = System.currentTimeMillis(),
+        callback: CameraStillCallback? = null,
+    ) {
+        scope.launch { callback.report(CameraStillManager.recordUri(uri, cameraId, properties, timeMs)) }
+    }
+
+    /**
+     * Takes one camera still with the device's camera and records it: the back camera on phones and
+     * RealWear, the world-facing camera on Android XR, a passthrough camera on Quest 3 / 3S.
+     *
+     * Needs `enable_still_capture` in cognitive3d.json and the camera permissions in the app manifest
+     * (CAMERA, plus horizonos.permission.HEADSET_CAMERA on Quest). Works only while the app is in the
+     * foreground, and fails if the app or another one is using that camera.
+     */
+    @JvmStatic
+    @JvmOverloads
+    fun captureCameraStill(
+        cameraId: String = config?.stillCameraId ?: DEFAULT_CAMERA_ID,
+        properties: Map<String, Any?> = emptyMap(),
+        callback: CameraStillCallback? = null,
+    ) {
+        scope.launch { callback.report(CameraStillManager.capture(platformProvider, cameraId, properties)) }
+    }
+
+    private const val DEFAULT_CAMERA_ID = "main"
+
+    // Broad catch on purpose, see "Error handling" in Util.kt: an app's callback must not break the SDK
+    @Suppress("TooGenericExceptionCaught")
+    private fun CameraStillCallback?.report(accepted: Boolean) {
+        try {
+            this?.onResult(accepted)
+        } catch (e: Exception) {
+            Log.e(Util.TAG, "CameraStillCallback threw", e)
         }
     }
 
