@@ -489,8 +489,9 @@ object Cognitive3DManager {
      *
      * @param jpeg The whole JPEG file. Not copied, so don't modify it afterwards.
      * @param cameraId Which camera took it. Pick one id per camera and keep it; stills are grouped by it.
-     * @param properties Free-form facts about the picture (String, Number or Boolean values), at most 64.
-     *   Keys starting "c3d." are reserved.
+     * @param properties Free-form facts about the picture (String, Number or Boolean values), at most 63:
+     *   the SDK adds `c3d.source` to every still, within the gateway's 64. Keys starting "c3d." are
+     *   reserved for the SDK; a still that uses one is rejected.
      * @param timeMs When the picture was taken, epoch ms (the shutter, not now, if they differ).
      * @param callback Told whether the still passed the checks and was queued for upload. Stills go out
      *   in batches per camera, after `still_batch_seconds` or when the next would pass the 48 MiB payload

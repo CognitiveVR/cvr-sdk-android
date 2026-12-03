@@ -39,6 +39,22 @@ internal fun toStillProperties(properties: Map<String, Any?>): Map<String, Still
     return out
 }
 
+/** Room for the app's own properties on a still: the SDK adds `c3d.source` to every one. */
+internal const val MAX_APP_STILL_PROPERTIES = CameraStillPayloads.MAX_PROPERTIES - 1
+internal const val RESERVED_STILL_PROPERTY_PREFIX = "c3d."
+
+/** Why the app's (converted) still properties can't be sent, or null when they can. */
+internal fun appStillPropertiesError(properties: Map<String, StillPropertyValue>): CameraStillException? {
+    if (properties.size > MAX_APP_STILL_PROPERTIES) {
+        return CameraStillException(
+            "properties",
+            "${properties.size} properties, at most $MAX_APP_STILL_PROPERTIES per still (the SDK adds c3d.source)",
+        )
+    }
+    val reserved = properties.keys.firstOrNull { it.startsWith(RESERVED_STILL_PROPERTY_PREFIX) } ?: return null
+    return CameraStillException("properties[$reserved]", "keys starting \"$RESERVED_STILL_PROPERTY_PREFIX\" are reserved for the SDK")
+}
+
 /**
  * The pose to attach to a still, or null when it would make the payload invalid (a non-finite value
  * or a rotation that is not a unit quaternion). A still without a pose is still worth sending.

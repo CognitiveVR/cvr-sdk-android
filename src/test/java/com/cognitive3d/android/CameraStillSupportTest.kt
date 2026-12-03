@@ -148,6 +148,24 @@ class CameraStillSupportTest {
     }
 
     @Test
+    fun appPropertiesLeaveRoomForSource() {
+        val props = { n: Int -> (1..n).associate { "k$it" to StillPropertyValue.Bool(true) } }
+        assertEquals(null, appStillPropertiesError(props(63)))
+        assertEquals("properties", appStillPropertiesError(props(64))?.field)
+        // c3d.source fills the 64th slot, so the payload check still passes
+        assertEquals(CameraStillPayloads.MAX_PROPERTIES, MAX_APP_STILL_PROPERTIES + 1)
+    }
+
+    @Test
+    fun appPropertiesRejectReservedKeys() {
+        assertEquals(
+            "properties[c3d.source]",
+            appStillPropertiesError(mapOf("aisle" to StillPropertyValue.Num(4.0), "c3d.source" to StillPropertyValue.Str("x")))?.field,
+        )
+        assertEquals(null, appStillPropertiesError(mapOf("c3d" to StillPropertyValue.Bool(true), "my.c3d.key" to StillPropertyValue.Bool(true))))
+    }
+
+    @Test
     fun unusablePosesAreDropped() {
         val identity = PoseData(1f, 2f, 3f, 0f, 0f, 0f, 1f)
         assertEquals(identity, usableStillPose(identity))

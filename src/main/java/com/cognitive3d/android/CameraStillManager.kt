@@ -217,9 +217,9 @@ internal object CameraStillManager {
         try {
             val envelope = envelope(cameraId) ?: return notInitialized()
             val image = if (config.keepStillGps) jpeg else stripJpegGps(jpeg)
-            val stillProperties = LinkedHashMap(toStillProperties(properties)).apply {
-                putIfAbsent(TAG_SOURCE, StillPropertyValue.Str(source))
-            }
+            val appProperties = toStillProperties(properties)
+            appStillPropertiesError(appProperties)?.let { throw it }
+            val stillProperties = LinkedHashMap(appProperties).apply { put(TAG_SOURCE, StillPropertyValue.Str(source)) }
             // Checked before a seq is spent on it
             val probe = CameraStill.fromJpeg(timeMs, 0, image, usableStillPose(pose), hfovDegrees, vfovDegrees, null, stillProperties)
             CameraStillPayloads.validate(envelope, listOf(probe))?.let { throw it }
