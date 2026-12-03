@@ -22,6 +22,23 @@ data class Cognitive3DConfig(
     val enableAudioRecording: Boolean = false,
     // When false the SDK never prompts for RECORD_AUDIO; the app requests it at a time of its choosing
     val requestAudioPermission: Boolean = true,
+    // Camera stills. The SDK opens the camera itself (captureCameraStill) only when enabled; it also
+    // needs CAMERA (and on Quest horizonos.permission.HEADSET_CAMERA) in the app manifest
+    val enableStillCapture: Boolean = false,
+    val requestStillCameraPermission: Boolean = true,
+    // Uploads JPEGs other apps save under stillStoragePaths during the session (e.g. RealWear's camera
+    // app). Needs READ_MEDIA_IMAGES (Android 13+) or READ_EXTERNAL_STORAGE in the app manifest
+    val enableStillStorageWatch: Boolean = false,
+    val requestStillStoragePermission: Boolean = true,
+    val stillStoragePaths: List<String> = listOf("DCIM/"),
+    // The cameraId stills from the SDK's capture and the storage watcher are sent with
+    val stillCameraId: String = "main",
+    // GPS location is stripped from stills before upload unless this is set
+    val keepStillGps: Boolean = false,
+    // Stills of one camera go out together once the oldest has waited this long or the next would take
+    // the payload over the gateway's 48 MiB limit; also on pause and at session end. 0 sends each still
+    // on its own
+    val stillBatchSeconds: Int = 10,
     val sceneSettings: List<SceneSetting> = emptyList()
 ) {
     data class SceneSetting(
@@ -52,6 +69,9 @@ data class Cognitive3DConfig(
                     }
                 }
 
+                val pathsJson = json.optJSONArray("still_storage_paths")
+                val stillPaths = if (pathsJson == null) listOf("DCIM/") else List(pathsJson.length()) { pathsJson.getString(it) }
+
                 Cognitive3DConfig(
                     apiKey = json.getString("api_key"),
                     gatewayUrl = json.optString("gateway_url", "https://data.cognitive3d.com"),
@@ -67,6 +87,14 @@ data class Cognitive3DConfig(
                     cacheLimit = json.optLong("local_data_cache_size", 1024 * 1024 * 100),
                     enableAudioRecording = json.optBoolean("enable_audio_recording", false),
                     requestAudioPermission = json.optBoolean("request_audio_permission", true),
+                    enableStillCapture = json.optBoolean("enable_still_capture", false),
+                    requestStillCameraPermission = json.optBoolean("request_still_camera_permission", true),
+                    enableStillStorageWatch = json.optBoolean("enable_still_storage_watch", false),
+                    requestStillStoragePermission = json.optBoolean("request_still_storage_permission", true),
+                    stillStoragePaths = stillPaths,
+                    stillCameraId = json.optString("still_camera_id", "main"),
+                    keepStillGps = json.optBoolean("keep_still_gps", false),
+                    stillBatchSeconds = json.optInt("still_batch_seconds", 10),
                     sceneSettings = scenes
                 )
             } catch (e: Exception) {
