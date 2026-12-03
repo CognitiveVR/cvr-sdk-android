@@ -14,6 +14,10 @@ import java.util.concurrent.ConcurrentHashMap
 object Serialization {
     private var gatewayURL: String = "https://data.cognitive3d.com"
     private var eventURL: String = ""
+    /** The scene the session records into; the binary routes carry its id and version in the body. */
+    @Volatile
+    var currentScene: Cognitive3DConfig.SceneSetting? = null
+        private set
     private var gazeURL: String = ""
     private var dynamicURL: String = ""
     private var sensorURL: String = ""
@@ -119,11 +123,18 @@ object Serialization {
 
         NetworkManager.init(context, config)
 
+        // A new session starts clean: entries still in the builders belong to the previous session (e.g. a
+        // resume event recorded after its end flush), and part numbers start over at 1 for each session ID.
         resetGazeBuilder()
         resetEventBuilder()
         resetDynamicBuilder()
         resetSensors()
         resetBoundary()
+        eventJsonPart = 1
+        gazeJsonPart = 1
+        dynamicJsonPart = 1
+        sensorJsonPart = 1
+        boundaryJsonPart = 1
 
         // A new session must re-send every known session property: the dirty-delta
         // mechanism only emits changed values, which would otherwise suppress all
@@ -182,6 +193,7 @@ object Serialization {
     }
 
     fun setSceneId(scene: Cognitive3DConfig.SceneSetting) {
+        currentScene = scene
         val baseUrl = (if (gatewayURL.endsWith("/")) gatewayURL else "$gatewayURL/") + "v0/"
         eventURL = "${baseUrl}events/${scene.sceneId}?version=${scene.sceneVersion}"
         gazeURL = "${baseUrl}gaze/${scene.sceneId}?version=${scene.sceneVersion}"
@@ -190,19 +202,24 @@ object Serialization {
         boundaryURL = "${baseUrl}boundary/${scene.sceneId}?version=${scene.sceneVersion}"
     }
 
+    // Each reset also zeroes its count: the count decides whether the next entry is written with a leading
+    // comma, so a builder emptied with a stale count would start with "[," and the gateway rejects it (400).
     private fun resetGazeBuilder() {
         gazeBuilder.setLength(0)
         gazeBuilder.append("{\"data\":[")
+        gazeCount = 0
     }
 
     private fun resetEventBuilder() {
         eventBuilder.setLength(0)
         eventBuilder.append("{\"data\":[")
+        eventCount = 0
     }
 
     private fun resetDynamicBuilder() {
         dynamicBuilder.setLength(0)
         dynamicBuilder.append("{\"data\":[")
+        dynamicCount = 0
     }
 
     private fun resetSensors() {
