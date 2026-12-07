@@ -118,6 +118,24 @@ internal fun isWatchedStillPath(relativePath: String?, prefixes: List<String>): 
 }
 
 /**
+ * The value of the `c3d.device.camera_stills.enabled` session property, or null when it isn't reported. True once
+ * the app has sent a still this session, or when an SDK source (capture, storage watch) is enabled and has its
+ * permission; false when a source is enabled without it. With no source enabled and no still sent it isn't
+ * reported, like `c3d.device.audio_tracking.enabled` without `enable_audio_recording`.
+ */
+internal fun cameraStillsEnabled(
+    stillSent: Boolean,
+    captureEnabled: Boolean,
+    captureGranted: Boolean,
+    watchEnabled: Boolean,
+    watchGranted: Boolean,
+): Boolean? = when {
+    stillSent -> true
+    !captureEnabled && !watchEnabled -> null
+    else -> (captureEnabled && captureGranted) || (watchEnabled && watchGranted)
+}
+
+/**
  * A copy of [jpeg] without location: the GPS IFD in the EXIF segment is emptied (its entries and the
  * values they point to are zeroed) and XMP segments, which can carry their own GPS fields, are removed.
  * Orientation and the rest of EXIF stay. An EXIF segment that can't be parsed is removed whole rather

@@ -46,6 +46,7 @@ internal object CameraStillManager {
     private const val SOURCE_APP = "app"
     private const val SOURCE_CAPTURE = "sdk_capture"
     private const val SOURCE_STORAGE = "storage"
+    private const val PROPERTY_ENABLED = "c3d.device.camera_stills.enabled"
     /** A still taken within this long of being recorded gets the current head pose. */
     private const val POSE_WINDOW_MS = 2_000L
     /** How often waiting batches are checked against still_batch_seconds. */
@@ -57,6 +58,9 @@ internal object CameraStillManager {
     private val sequencer = StillSequencer()
     private val captureMutex = Mutex()
     private var watcher: StillStorageWatcher? = null
+    // This session's c3d.device.camera_stills.enabled: whether a still was accepted, and the value last reported
+    @Volatile private var stillSent = false
+    private var enabledReported: Boolean? = null
 
     /** A checked still waiting for its batch, with the session fields it was recorded under. */
     private class QueuedStill(val envelope: CameraStillEnvelope, val still: CameraStill)
@@ -84,6 +88,7 @@ internal object CameraStillManager {
         val baseUrl = (if (config.gatewayUrl.endsWith("/")) config.gatewayUrl else "${config.gatewayUrl}/") + "v0/"
         stillsUrl = "${baseUrl}cameraStills"
         sequencer.reset()
+        resetEnabled()
 
         // Stills still waiting from an earlier session go out first, with that session's fields
         val leftover = batcher.takeAll()
@@ -120,10 +125,41 @@ internal object CameraStillManager {
         }
     }
 
-    /** On resume: start the watch if read access was granted since, and catch up on missed changes. */
-    fun onResume() {
+    /**
+     * On resume: start the watch if read access was granted since, catch up on missed changes, and report
+     * `c3d.device.camera_stills.enabled` again in case a permission was granted while paused.
+     */
+    fun onResume(provider: PlatformProvider?) {
         startWatchingIfGranted()
         watcher?.scan()
+        reportEnabled(provider)
+    }
+
+    /**
+     * Sets `c3d.device.camera_stills.enabled` (see [cameraStillsEnabled]) when it changes; only ever from unset or
+     * false to true within a session. Called with the session properties, on resume and on the first accepted still.
+     */
+    @Synchronized
+    fun reportEnabled(provider: PlatformProvider?) {
+        val context = appContext ?: return
+        val config = config ?: return
+        val enabled = cameraStillsEnabled(
+            stillSent = stillSent,
+            captureEnabled = config.enableStillCapture,
+            // Without the provider (first still) the capture permission isn't known; stillSent decides then
+            captureGranted = provider?.getStillCameraPermissions()?.all { isGranted(context, it) } == true,
+            watchEnabled = config.enableStillStorageWatch,
+            watchGranted = isGranted(context, storagePermission()),
+        ) ?: return
+        if (enabled == enabledReported || enabledReported == true) return
+        enabledReported = enabled
+        Cognitive3DManager.setSessionProperty(PROPERTY_ENABLED, enabled)
+    }
+
+    @Synchronized
+    private fun resetEnabled() {
+        stillSent = false
+        enabledReported = null
     }
 
     /** End of session: stop watching storage and the batch timer. Call [flush] after it. */
@@ -229,6 +265,10 @@ internal object CameraStillManager {
             )
             Util.logDebug("Camera still ${still.width}x${still.height} (${image.size} bytes, seq ${still.seq}, $source) queued")
             batcher.add(cameraId, QueuedStill(envelope, still), System.currentTimeMillis()).forEach { send(it) }
+            if (!stillSent) {
+                stillSent = true
+                reportEnabled(null)
+            }
             return true
         } catch (e: CameraStillException) {
             Log.e(Util.TAG, "Camera still not sent: ${e.message}")
@@ -305,6 +345,9 @@ internal object CameraStillManager {
         else Manifest.permission.READ_EXTERNAL_STORAGE
 
     private fun declares(context: Context, permission: String): Boolean = !PlatformManifestCheck.undeclared(context, permission)
+
+    private fun isGranted(context: Context, permission: String): Boolean =
+        ContextCompat.checkSelfPermission(context, permission) == PackageManager.PERMISSION_GRANTED
 
     private fun notInitialized(): Boolean {
         Util.logWarning("Camera still not sent: the Cognitive3D session has not started")

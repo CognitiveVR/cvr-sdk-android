@@ -178,7 +178,7 @@ object Cognitive3DManager {
             PerformanceMonitor.startMonitoring(scope)
             DeviceMonitor.start(scope)
             AudioRecordingManager.start(scope)
-            CameraStillManager.onResume()
+            CameraStillManager.onResume(provider)
             startSensorProcessor()
             startFlushTimer()
         } catch (e: Exception) {
@@ -345,6 +345,7 @@ object Cognitive3DManager {
         if (config?.enableAudioRecording == true) {
             setSessionProperty("c3d.device.audio_tracking.enabled", AudioRecordingManager.isEnabled)
         }
+        CameraStillManager.reportEnabled(provider)
     }
 
     /**

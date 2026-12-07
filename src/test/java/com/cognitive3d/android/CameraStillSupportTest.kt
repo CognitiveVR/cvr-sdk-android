@@ -156,6 +156,30 @@ class CameraStillSupportTest {
         assertEquals(CameraStillPayloads.MAX_PROPERTIES, MAX_APP_STILL_PROPERTIES + 1)
     }
 
+    // --- c3d.device.camera_stills.enabled ---
+
+    @Test
+    fun stillsEnabledNotReportedWhenNothingIsOn() {
+        assertNull(cameraStillsEnabled(stillSent = false, captureEnabled = false, captureGranted = true, watchEnabled = false, watchGranted = true))
+    }
+
+    @Test
+    fun stillsEnabledFollowsTheEnabledSourcesPermission() {
+        assertEquals(true, cameraStillsEnabled(false, captureEnabled = true, captureGranted = true, watchEnabled = false, watchGranted = false))
+        assertEquals(false, cameraStillsEnabled(false, captureEnabled = true, captureGranted = false, watchEnabled = false, watchGranted = true))
+        assertEquals(true, cameraStillsEnabled(false, captureEnabled = false, captureGranted = false, watchEnabled = true, watchGranted = true))
+        assertEquals(false, cameraStillsEnabled(false, captureEnabled = false, captureGranted = true, watchEnabled = true, watchGranted = false))
+        // Either source usable is enough
+        assertEquals(true, cameraStillsEnabled(false, captureEnabled = true, captureGranted = false, watchEnabled = true, watchGranted = true))
+    }
+
+    @Test
+    fun stillsEnabledOnceAStillIsSent() {
+        // App-provided stills need no config or permission
+        assertEquals(true, cameraStillsEnabled(true, captureEnabled = false, captureGranted = false, watchEnabled = false, watchGranted = false))
+        assertEquals(true, cameraStillsEnabled(true, captureEnabled = true, captureGranted = false, watchEnabled = false, watchGranted = false))
+    }
+
     @Test
     fun appPropertiesRejectReservedKeys() {
         assertEquals(
