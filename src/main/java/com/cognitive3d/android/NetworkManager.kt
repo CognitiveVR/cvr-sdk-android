@@ -78,7 +78,7 @@ object NetworkManager {
     fun isCacheFull(bytes: Long): Boolean = lastRequestFailed && cache?.hasRoomFor(bytes) == false
 
     /** Binary endpoints, whose cached bodies are Base64 text rather than JSON. */
-    private fun isBinaryUrl(url: String): Boolean = url.endsWith("/audio")
+    private fun isBinaryUrl(url: String): Boolean = url.endsWith("/audio") || url.endsWith("/cameraStills")
 
     private suspend fun sendWithFallback(url: String, postData: ByteArray, contentType: String, cacheBody: () -> String) {
         if (cacheOnly) {
@@ -187,7 +187,8 @@ object NetworkManager {
                 }
 
                 connection.connectTimeout = 10000
-                connection.readTimeout = 10000
+                // Large bodies (camera stills, up to 48 MiB) need longer than 10 s on a slow link
+                connection.readTimeout = uploadTimeoutMs(postData.size)
                 connection.doOutput = true
                 connection.setFixedLengthStreamingMode(postData.size)
 
