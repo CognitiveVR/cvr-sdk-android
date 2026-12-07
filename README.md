@@ -9,6 +9,7 @@ Welcome! This SDK allows you to integrate your native Android projects with Cogn
 
 - Android XR (Jetpack XR)
 - Meta Spatial SDK
+- Android (phones, tablets, and other devices such as RealWear)
 
 **Requirements:**
 
@@ -42,7 +43,7 @@ pull a new release with different build requirements without warning:
 
 ```kotlin
 dependencies {
-    implementation("com.cognitive3d:android-xr-sdk:1.1.0")
+    implementation("com.cognitive3d:android-xr-sdk:1.4.0")
 }
 ```
 
@@ -53,7 +54,7 @@ dependencies {
 
 ```groovy
 dependencies {
-    implementation 'com.cognitive3d:android-xr-sdk:1.1.0'
+    implementation 'com.cognitive3d:android-xr-sdk:1.4.0'
 }
 ```
 
@@ -66,7 +67,7 @@ dependencies {
 
 ```kotlin
 dependencies {
-    implementation("com.cognitive3d:meta-spatial-sdk:1.1.0")
+    implementation("com.cognitive3d:meta-spatial-sdk:1.4.0")
 }
 ```
 
@@ -77,11 +78,38 @@ dependencies {
 
 ```groovy
 dependencies {
-    implementation 'com.cognitive3d:meta-spatial-sdk:1.1.0'
+    implementation 'com.cognitive3d:meta-spatial-sdk:1.4.0'
 }
 ```
 
 </details>
+
+#### Android (phones, tablets, RealWear)
+
+<details>
+<summary>Kotlin DSL</summary>
+
+```kotlin
+dependencies {
+    implementation("com.cognitive3d:android-sdk:1.4.0")
+}
+```
+
+</details>
+
+<details>
+<summary>Groovy DSL</summary>
+
+```groovy
+dependencies {
+    implementation 'com.cognitive3d:android-sdk:1.4.0'
+}
+```
+
+</details>
+
+Versions 1.0.0 to 1.0.2 of `com.cognitive3d:android-sdk` are early
+Android XR builds, not this SDK. Use 1.3.0 or later.
 
 ### SDK Initialization
 
