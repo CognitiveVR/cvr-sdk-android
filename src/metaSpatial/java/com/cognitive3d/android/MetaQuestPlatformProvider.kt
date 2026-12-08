@@ -26,7 +26,7 @@ class MetaQuestPlatformProvider : PlatformProvider {
         // Cast the activity to Meta's VrActivity to get the Scene
         if (activity is VrActivity) {
             appContext = activity.applicationContext
-            headTrackingProvider = MetaQuestHeadTrackingProvider(activity.scene)
+            headTrackingProvider = MetaQuestHeadTrackingProvider(activity.scene) { sessionActive }
             controllerTrackingProvider = MetaQuestControllerTrackingProvider(activity.scene) { sessionActive }
             dynamicObjectProvider = MetaQuestDynamicObjectProvider { sessionActive }
             sessionActive = true

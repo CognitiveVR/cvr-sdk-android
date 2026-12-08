@@ -109,7 +109,8 @@ class Cognitive3DInitializer : ContentProvider() {
 
                 override fun onActivitySaveInstanceState(activity: Activity, outState: Bundle) {}
 
-                override fun onActivityDestroyed(activity: Activity) {
+                // Handled before the activity's own onDestroy, not after it
+                override fun onActivityPreDestroyed(activity: Activity) {
                     aliveActivities.remove(activity)
                     resumedActivities.remove(activity)
                     val isHost = activity === hostActivity
@@ -137,6 +138,8 @@ class Cognitive3DInitializer : ContentProvider() {
                         hostActivity = null
                     }
                 }
+
+                override fun onActivityDestroyed(activity: Activity) {}
 
                 private fun endSessionAndReset() {
                     mainHandler.removeCallbacks(pauseRunnable)
