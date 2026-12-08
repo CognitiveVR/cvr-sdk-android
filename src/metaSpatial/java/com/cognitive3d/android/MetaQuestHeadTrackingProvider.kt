@@ -4,7 +4,12 @@ import kotlinx.coroutines.CoroutineScope
 import com.meta.spatial.core.Pose
 import com.meta.spatial.runtime.Scene
 
-class MetaQuestHeadTrackingProvider(private val scene: Scene) : HeadTrackingProvider {
+class MetaQuestHeadTrackingProvider(
+    private val scene: Scene,
+    // Returns false once the Meta VR scene is being torn down. Guards against
+    // reading the viewer pose from a destroyed scene
+    private val isSessionActive: () -> Boolean = { true }
+) : HeadTrackingProvider {
     override fun start(scope: CoroutineScope) {
 
     }
@@ -26,6 +31,7 @@ class MetaQuestHeadTrackingProvider(private val scene: Scene) : HeadTrackingProv
      * tracking is available, which a real tracked head never produces exactly.
      */
     private fun trackedViewerPose(): Pose? {
+        if (!isSessionActive()) return null
         val pose: Pose = scene.getViewerPose()
         val untracked = pose.t.x == 0f && pose.t.y == 0f && pose.t.z == 0f &&
             pose.q.x == 0f && pose.q.y == 0f && pose.q.z == 0f && pose.q.w == 1f

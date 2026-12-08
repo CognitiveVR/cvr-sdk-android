@@ -58,6 +58,7 @@ class MetaQuestDynamicObjectProvider(
     }
 
     override fun getLatestGazeHit(gazeRay: GazeRayData, maxDistance: Float): GazeHitResult? {
+        if (!isSessionActive()) return null
         val mag = sqrt(gazeRay.fx * gazeRay.fx + gazeRay.fy * gazeRay.fy + gazeRay.fz * gazeRay.fz)
         if (mag < 0.0001f) return null
 

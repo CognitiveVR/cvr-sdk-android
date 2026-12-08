@@ -1,6 +1,9 @@
 package com.cognitive3d.android
 
+import android.Manifest
 import android.app.Activity
+import android.hardware.camera2.CameraCharacteristics
+import android.hardware.camera2.CameraManager
 
 /**
  * Abstraction layer for platform-specific XR functionality.
@@ -30,6 +33,22 @@ interface PlatformProvider {
      * or scene), so the session must end when that activity is destroyed even if others remain.
      */
     fun isBoundToHostActivity(): Boolean = true
+    /**
+     * Runtime permissions the SDK's own still capture (captureCameraStill) needs on this platform.
+     * Requested only when the app opts in and declares them in its manifest.
+     */
+    fun getStillCameraPermissions(): Array<String> = arrayOf(Manifest.permission.CAMERA)
+    /**
+     * The Camera2 id of the camera captureCameraStill uses, or null when there is none. The default is
+     * the first back-facing camera (phones, RealWear, and the world-facing camera on Android XR), then
+     * the first external one.
+     */
+    fun selectStillCamera(cameraManager: CameraManager): String? {
+        val ids = cameraManager.cameraIdList
+        val facing = { id: String -> cameraManager.getCameraCharacteristics(id).get(CameraCharacteristics.LENS_FACING) }
+        return ids.firstOrNull { facing(it) == CameraCharacteristics.LENS_FACING_BACK }
+            ?: ids.firstOrNull { facing(it) == CameraCharacteristics.LENS_FACING_EXTERNAL }
+    }
     /** Releases platform-specific resources. */
     fun destroy()
 }
